@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>U.S. Navy Body Fat Calculator</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #121822;
+      --muted: #9fb0c3;
+      --accent: #5ac8fa;
+      --ring: #2a80ff33;
+      --text: #e9eef5;
+      --danger: #ff6b6b;
+      --ok: #2ecc71;
+    }
+    html, body { height: 100%; }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+      background: radial-gradient(1200px 800px at 70% -10%, #112 0%, var(--bg) 55%);
+      color: var(--text);
+      display: grid; place-items: start center;
+    }
+    .container { width: min(960px, 92vw); margin: 32px 0 56px; }
+    header { margin-bottom: 16px; }
+    h1 { font-size: 1.6rem; letter-spacing: 0.3px; margin: 0 0 6px; }
+    p.lead { margin: 0; color: var(--muted); font-size: 0.975rem; }
+
+    .grid { display: grid; gap: 14px; }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.0));
+      border: 1px solid #243041;
+      border-radius: 16px; padding: 18px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25), 0 0 0 1px rgba(90,200,250,0.04) inset;
+    }
+
+    .row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 720px) { .row.two { grid-template-columns: 1fr 1fr; } }
+    @media (min-width: 960px) { .row.three { grid-template-columns: 1fr 1fr 1fr; } }
+
+    label { font-size: 0.9rem; color: var(--muted); display: block; margin-bottom: 6px; }
+    .control { display: flex; gap: 10px; align-items: center; }
+    input[type="number"], input[type="text"], select {
+      width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid #273446; background: #0e141c; color: var(--text);
+      outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    input::placeholder { color: #6c7a8b; }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--ring); }
+
+    .segmented { display: inline-flex; background: #0e141c; border: 1px solid #273446; border-radius: 12px; overflow: hidden; }
+    .segmented input { display: none; }
+    .segmented label {
+      padding: 8px 12px; cursor: pointer; user-select: none; color: var(--muted);
+      border-right: 1px solid #273446; white-space: nowrap;
+    }
+    .segmented label:last-child { border-right: none; }
+    .segmented input:checked + label { background: #16202d; color: var(--text); }
+
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .error { color: var(--danger); font-size: 0.88rem; margin-top: 6px; }
+
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      appearance: none; border: 1px solid #2a80ff66; background: linear-gradient(180deg, #173055, #14243a);
+      color: var(--text); padding: 10px 14px; border-radius: 12px; cursor: pointer; font-weight: 600;
+      box-shadow: 0 6px 16px rgba(42,128,255,0.25);
+    }
+    button.secondary { border-color: #334356; background: #101820; box-shadow: none; color: #c8d3e0; }
+
+    .result {
+      font-size: 1.6rem; font-weight: 700; letter-spacing: 0.3px; display: inline-flex; align-items: baseline; gap: 8px;
+    }
+    .badge { font-size: 0.8rem; padding: 4px 8px; border-radius: 999px; border: 1px solid #2a3748; color: #c7d3e2; }
+    .ok { color: var(--ok); }
+
+    .footnote { color: var(--muted); font-size: 0.84rem; margin-top: 4px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,1px,1px); border: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>U.S. Navy Body Fat Calculator</h1>
+      <p class="lead">Tape-measure method based on official Navy circumference equations. Measurements must be in inches internally; this tool converts from cm or feet+inches for you.</p>
+    </header>
+
+    <form id="bf-form" class="grid card" novalidate>
+      <div class="row two">
+        <div>
+          <label>Sex</label>
+          <div class="segmented" role="radiogroup" aria-label="Sex">
+            <input type="radio" id="sex-m" name="sex" value="male" checked>
+            <label for="sex-m">Male</label>
+            <input type="radio" id="sex-f" name="sex" value="female">
+            <label for="sex-f">Female</label>
+          </div>
+        </div>
+        <div>
+          <label for="age">Age</label>
+          <input id="age" type="number" inputmode="numeric" min="13" max="120" placeholder="e.g., 28" required>
+          <div class="hint">Whole years. Used for quality checks only; equation itself does not use age.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="sr-only">Height</h3>
+        <div class="row two">
+          <div>
+            <label for="height-unit">Height Unit</label>
+            <select id="height-unit">
+              <option value="cm">Centimeters</option>
+              <option value="ftin">Feet + Inches</option>
+            </select>
+          </div>
+          <div id="h-cm-wrap">
+            <label for="height-cm">Height (cm)</label>
+            <input id="height-cm" type="number" min="100" max="250" step="0.1" placeholder="e.g., 178.0">
+          </div>
+          <div id="h-ftin-wrap" style="display:none" class="row two">
+            <div>
+              <label for="height-ft">Height (ft)</label>
+              <input id="height-ft" type="number" min="3" max="8" step="1" placeholder="e.g., 5">
+            </div>
+            <div>
+              <label for="height-in">Height (in)</label>
+              <input id="height-in" type="number" min="0" max="11" step="0.1" placeholder="e.g., 10">
+            </div>
+          </div>
+        </div>
+        <div class="hint">Measure barefoot. Stand tall, heels together. Accurate height matters a lot.</div>
+      </div>
+
+      <div class="card">
+        <h3 class="sr-only">Circumferences</h3>
+        <div class="row two">
+          <div>
+            <label for="circ-unit">Circumference Unit</label>
+            <select id="circ-unit">
+              <option value="cm">Centimeters</option>
+              <option value="in">Inches</option>
+            </select>
+          </div>
+        </div>
+        <div class="row three">
+          <div>
+            <label for="neck">Neck</label>
+            <input id="neck" type="number" min="20" max="60" step="0.1" placeholder="e.g., 38.0">
+            <div class="hint">Just below the larynx, tape slightly down in front. Snug, not compressing.</div>
+          </div>
+          <div>
+            <label for="waist">Waist</label>
+            <input id="waist" type="number" min="40" max="200" step="0.1" placeholder="e.g., 85.0">
+            <div class="hint">Men: at navel on normal exhale. Women: natural waist (narrowest point).</div>
+          </div>
+          <div id="hip-wrap">
+            <label for="hip">Hip <span class="badge">Women only</span></label>
+            <input id="hip" type="number" min="60" max="200" step="0.1" placeholder="e.g., 98.0">
+            <div class="hint">Widest point over the buttocks. Required for females.</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="errors" class="error" role="alert" aria-live="polite"></div>
+
+      <div class="actions">
+        <button type="button" id="calc">Calculate Body Fat %</button>
+        <button type="button" id="reset" class="secondary">Reset</button>
+      </div>
+    </form>
+
+    <section class="card" id="output" aria-live="polite" style="margin-top:14px; display:none;">
+      <div class="result"><span id="bf"></span><span>% body fat</span></div>
+      <div class="footnote" id="notes"></div>
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <h3 style="margin:0 0 8px; font-size:1rem;">How to measure</h3>
+      <ul style="margin:0 0 0 18px; line-height:1.5">
+        <li>All measurements on the right side of the body, standing relaxed.</li>
+        <li>Take 2–3 readings, use the average. Tape should be snug against skin without compressing.</li>
+        <li>Units don’t matter; this tool converts to inches before calculating.</li>
+        <li>For males, the equation uses <em>waist − neck</em>. For females, it uses <em>waist + hip − neck</em>.</li>
+      </ul>
+    </section>
+
+    <footer class="footnote" style="margin-top:10px">
+      Equations: U.S. Navy BCA circumference method. Output is an estimate, technique-sensitive.
+    </footer>
+  </div>
+
+  <script>
+    // Utility conversions
+    const cmToIn = cm => cm / 2.54;
+    const ftInToIn = (ft, inch) => (Number(ft||0) * 12) + Number(inch||0);
+
+    // DOM helpers
+    const $ = sel => document.querySelector(sel);
+
+    const sexInputs = document.querySelectorAll('input[name="sex"]');
+    const hipWrap = $('#hip-wrap');
+    const errors = $('#errors');
+    const output = $('#output');
+    const bfSpan = $('#bf');
+    const notes = $('#notes');
+
+    function updateSexUI() {
+      const sex = document.querySelector('input[name="sex"]:checked').value;
+      hipWrap.style.display = sex === 'female' ? 'block' : 'none';
+    }
+
+    sexInputs.forEach(i => i.addEventListener('change', updateSexUI));
+    updateSexUI();
+
+    // Height unit toggle UI
+    $('#height-unit').addEventListener('change', e => {
+      const v = e.target.value;
+      $('#h-cm-wrap').style.display = v === 'cm' ? 'block' : 'none';
+      $('#h-ftin-wrap').style.display = v === 'ftin' ? 'grid' : 'none';
+    });
+
+    // Core calculation (log10 in inches)
+    const log10 = x => Math.log(x) / Math.log(10);
+
+    function validateAndGetInches() {
+      errors.textContent = '';
+      const sex = document.querySelector('input[name="sex"]:checked').value;
+
+      // Age sanity check
+      const age = Number($('#age').value);
+      if (!age || age < 13 || age > 120) {
+        return { error: 'Enter a valid age between 13 and 120.' };
+      }
+
+      // Height to inches
+      const hUnit = $('#height-unit').value;
+      let heightIn = 0;
+      if (hUnit === 'cm') {
+        const hcm = Number($('#height-cm').value);
+        if (!hcm) return { error: 'Enter height in cm.' };
+        heightIn = cmToIn(hcm);
+      } else {
+        const ft = Number($('#height-ft').value);
+        const inch = Number($('#height-in').value);
+        if (!ft && !inch) return { error: 'Enter height in feet and inches.' };
+        heightIn = ftInToIn(ft, inch);
+      }
+
+      if (heightIn <= 0) return { error: 'Height must be greater than 0.' };
+
+      // Circumferences to inches
+      const cUnit = $('#circ-unit').value;
+      function toIn(x){
+        const val = Number(x);
+        if (!val) return NaN;
+        return cUnit === 'cm' ? cmToIn(val) : val;
+      }
+
+      const neckIn = toIn($('#neck').value);
+      const waistIn = toIn($('#waist').value);
+      const hipIn = toIn($('#hip').value);
+
+      if (!neckIn || neckIn <= 0) return { error: 'Enter a valid neck circumference.' };
+      if (!waistIn || waistIn <= 0) return { error: 'Enter a valid waist circumference.' };
+      if (sex === 'female' && (!hipIn || hipIn <= 0)) return { error: 'Enter a valid hip circumference for females.' };
+
+      // Geometry checks per method
+      if (sex === 'male' && waistIn - neckIn <= 0) {
+        return { error: 'For males, waist must be greater than neck for the formula to work.' };
+      }
+      if (sex === 'female' && (waistIn + hipIn - neckIn) <= 0) {
+        return { error: 'For females, waist + hip must be greater than neck.' };
+      }
+
+      return { sex, age, heightIn, neckIn, waistIn, hipIn };
+    }
+
+    function calcBodyFatPercent({ sex, heightIn, neckIn, waistIn, hipIn }) {
+      // U.S. Navy circumference equations (inches), Siri conversion baked into constants
+      // Male: BF% = 86.010 * log10(waist - neck) - 70.041 * log10(height) + 36.76
+      // Female: BF% = 163.205 * log10(waist + hip - neck) - 97.684 * log10(height) - 78.387
+      if (sex === 'male') {
+        return 86.010 * log10(waistIn - neckIn) - 70.041 * log10(heightIn) + 36.76;
+      }
+      return 163.205 * log10(waistIn + hipIn - neckIn) - 97.684 * log10(heightIn) - 78.387;
+    }
+
+    function formatPct(x) {
+      if (!isFinite(x)) return '—';
+      return x.toFixed(1);
+    }
+
+    function estimateQualityNote(pct) {
+      if (!isFinite(pct)) return '';
+      return 'Typical field error about ±3–4 percentage points depending on tape technique.';
+    }
+
+    $('#calc').addEventListener('click', () => {
+      const data = validateAndGetInches();
+      if (data.error) { errors.textContent = data.error; output.style.display = 'none'; return; }
+      const pct = calcBodyFatPercent(data);
+      if (pct < 0 || pct > 75) {
+        errors.textContent = 'Result looks unrealistic. Recheck measurements and units.';
+        output.style.display = 'none';
+        return;
+      }
+      errors.textContent = '';
+      bfSpan.textContent = formatPct(pct);
+      notes.textContent = estimateQualityNote(pct);
+      output.style.display = 'block';
+    });
+
+    $('#reset').addEventListener('click', () => {
+      document.getElementById('bf-form').reset();
+      $('#h-cm-wrap').style.display = 'block';
+      $('#h-ftin-wrap').style.display = 'none';
+      $('#circ-unit').value = 'cm';
+      $('#height-unit').value = 'cm';
+      errors.textContent = '';
+      output.style.display = 'none';
+      updateSexUI();
+    });
+
+    // Pre-fill gentle demo values so first-time users see how it works
+    (function demoPrefill(){
+      $('#age').value = 28;
+      $('#height-unit').value = 'cm';
+      $('#height-cm').value = 178;
+      $('#circ-unit').value = 'cm';
+      $('#neck').value = 38;
+      $('#waist').value = 85;
+      updateSexUI();
+    })();
+  </script>
+</body>
+</html>
